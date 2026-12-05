@@ -67,6 +67,89 @@ async def health():
     return JSONResponse({"status": "ok", "service": "crypto-price-hotline"})
 
 
+# --- Browser test call (Twilio Voice JS SDK) ---
+# Lets judges/testers call the agent from a web page instead of a phone.
+# Needs env: TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET,
+# TWILIO_TWIML_APP_SID (TwiML App whose Voice URL points at /twiml).
+
+TEST_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crypto Price Hotline — Browser Test Call</title>
+<script src="https://sdk.twilio.com/js/client/releases/1.14/twilio.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
+  button { font-size: 1.1rem; padding: 12px 28px; margin: 8px 4px; cursor: pointer; }
+  #log { white-space: pre-wrap; background: #f4f4f4; padding: 12px; border-radius: 8px; min-height: 120px; }
+</style>
+</head>
+<body>
+<h1>📞 Crypto Price Hotline</h1>
+<p>Talk to the voice agent from your browser. Click Call, allow microphone
+access, then ask e.g. "What's Bitcoin at?" or say "watchlist".
+Market information only — not financial advice.</p>
+<button id="callBtn" disabled>Call the hotline</button>
+<button id="hangBtn" disabled>Hang up</button>
+<div id="log">Loading…</div>
+<script>
+const log = (m) => { document.getElementById('log').textContent += "\\n" + m; };
+let device, activeCall;
+async function init() {
+  try {
+    const r = await fetch('/token');
+    if (!r.ok) throw new Error('token endpoint: ' + r.status);
+    const { token } = await r.json();
+    device = new Twilio.Device(token, { logLevel: 'warn' });
+    await device.register();
+    document.getElementById('log').textContent = 'Ready. Click "Call the hotline".';
+    document.getElementById('callBtn').disabled = false;
+  } catch (e) { log('Setup failed: ' + e.message); }
+}
+document.getElementById('callBtn').onclick = async () => {
+  try {
+    activeCall = await device.connect({ params: {} });
+    document.getElementById('callBtn').disabled = true;
+    document.getElementById('hangBtn').disabled = false;
+    activeCall.on('accept', () => log('Connected — speak now.'));
+    activeCall.on('disconnect', () => {
+      log('Call ended.');
+      document.getElementById('callBtn').disabled = false;
+      document.getElementById('hangBtn').disabled = true;
+    });
+    activeCall.on('error', (e) => log('Call error: ' + e.message));
+  } catch (e) { log('Call failed: ' + e.message); }
+};
+document.getElementById('hangBtn').onclick = () => { if (activeCall) activeCall.disconnect(); };
+init();
+</script>
+</body>
+</html>"""
+
+
+@app.get("/test")
+async def test_page():
+    """Browser test-call page (Twilio Voice JS SDK)."""
+    return Response(content=TEST_PAGE, media_type="text/html")
+
+
+@app.get("/token")
+async def token_endpoint():
+    """Mint a short-lived Twilio Voice Access Token for the test page."""
+    account_sid = os.getenv("TWILIO_ACCOUNT_SID")
+    api_key_sid = os.getenv("TWILIO_API_KEY_SID")
+    api_key_secret = os.getenv("TWILIO_API_KEY_SECRET")
+    twiml_app_sid = os.getenv("TWILIO_TWIML_APP_SID")
+    if not all([account_sid, api_key_sid, api_key_secret, twiml_app_sid]):
+        return JSONResponse({"error": "Twilio test-call env vars not configured"}, status_code=503)
+    from twilio.jwt.access_token import AccessToken
+    from twilio.jwt.access_token.grants import VoiceGrant
+
+    token = AccessToken(account_sid, api_key_sid, api_key_secret, identity="browser-tester", ttl=3600)
+    token.add_grant(VoiceGrant(outgoing_application_sid=twiml_app_sid, incoming_allow=False))
+    return JSONResponse({"token": token.to_jwt()})
+
+
 @app.post("/twiml")
 async def twiml_endpoint(request: Request):
     """Endpoint that returns TwiML for Twilio to connect to the WebSocket"""

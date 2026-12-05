@@ -143,7 +143,30 @@ async def websocket_endpoint(websocket: WebSocket):
             sessions.pop(call_sid)
             print(f"Cleared session for call {call_sid}")
 
+def _keep_alive():
+    """Ping our own public /health every 4 minutes so free-tier hosts that
+    sleep on idle (Railway free plan) stay awake for incoming calls.
+    Twilio's webhook timeout is ~15s, far below a cold start."""
+    import threading
+    import time
+    import urllib.request
+
+    def loop():
+        while True:
+            time.sleep(240)
+            host = os.getenv("PUBLIC_HOST") or os.getenv("RAILWAY_PUBLIC_DOMAIN")
+            if not host:
+                continue
+            try:
+                urllib.request.urlopen(f"https://{host}/health", timeout=20).read()
+            except Exception:
+                pass
+
+    threading.Thread(target=loop, daemon=True).start()
+
+
 if __name__ == "__main__":
     print(f"Starting server on port {PORT}")
     print(f"WebSocket URL for Twilio: {WS_URL or '(derived from request Host header)'}")
+    _keep_alive()
     uvicorn.run(app, host="0.0.0.0", port=PORT)

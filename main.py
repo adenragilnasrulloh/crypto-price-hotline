@@ -100,8 +100,12 @@ async function init() {
     const r = await fetch('/token');
     if (!r.ok) throw new Error('token endpoint: ' + r.status);
     const { token } = await r.json();
+    log('Token OK. Registering device…');
     device = new Twilio.Device(token, { logLevel: 'warn' });
-    await device.register();
+    device.on('error', (e) => log('Device error: ' + e.message));
+    device.on('registered', () => log('Device registered.'));
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('register timed out after 20s — check network/VPN')), 20000));
+    await Promise.race([device.register(), timeout]);
     document.getElementById('log').textContent = 'Ready. Click "Call the hotline".';
     document.getElementById('callBtn').disabled = false;
   } catch (e) { log('Setup failed: ' + e.message); }

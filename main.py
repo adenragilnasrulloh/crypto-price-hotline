@@ -77,7 +77,7 @@ TEST_PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>Crypto Price Hotline — Browser Test Call</title>
-<script src="https://sdk.twilio.com/js/client/releases/1.14/twilio.min.js"></script>
+<script src="https://sdk.twilio.com/js/client/releases/1.14.0/twilio.min.js"></script>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
   button { font-size: 1.1rem; padding: 12px 28px; margin: 8px 4px; cursor: pointer; }

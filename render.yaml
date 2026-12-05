@@ -1,0 +1,18 @@
+# Render Blueprint — Crypto Price Hotline (Twilio Voice AI Hackathon)
+# Free web service. Render injects PORT; main.py already reads it.
+# GOOGLE_API_KEY must be set in the Render dashboard (sync: false = never in git).
+# PUBLIC_HOST is optional now: /twiml derives wss://<host>/ws from the
+# request Host header when PUBLIC_HOST/NGROK_URL are unset.
+services:
+  - type: web
+    name: crypto-price-hotline
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    envVars:
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: PYTHON_VERSION
+        value: "3.12.3"

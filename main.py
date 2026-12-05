@@ -77,7 +77,7 @@ TEST_PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>Crypto Price Hotline — Browser Test Call</title>
-<script src="https://sdk.twilio.com/js/client/releases/1.14.0/twilio.min.js"></script>
+<script src="/twilio.min.js"></script>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
   button { font-size: 1.1rem; padding: 12px 28px; margin: 8px 4px; cursor: pointer; }
@@ -131,6 +131,15 @@ init();
 async def test_page():
     """Browser test-call page (Twilio Voice JS SDK)."""
     return Response(content=TEST_PAGE, media_type="text/html")
+
+
+@app.get("/twilio.min.js")
+async def twilio_sdk_js():
+    """Self-hosted Twilio Voice JS SDK 2.x (not on Twilio CDN since 2.0)."""
+    from pathlib import Path
+
+    js_path = Path(__file__).with_name("twilio.min.js")
+    return Response(content=js_path.read_bytes(), media_type="application/javascript")
 
 
 @app.get("/token")

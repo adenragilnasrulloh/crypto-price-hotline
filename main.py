@@ -95,7 +95,22 @@ Market information only — not financial advice.</p>
 <script>
 const log = (m) => { document.getElementById('log').textContent += "\\n" + m; };
 let device, activeCall;
+async function netCheck() {
+  try {
+    await fetch('https://eventgw.twilio.com/', { mode: 'no-cors' });
+    log('Net check: eventgw.twilio.com reachable.');
+  } catch (e) { log('Net check: eventgw.twilio.com UNREACHABLE (' + e.message + ')'); }
+  await new Promise((res) => {
+    try {
+      const ws = new WebSocket('wss://voice-js.roaming.twilio.com/');
+      const t = setTimeout(() => { log('Net check: voice-js websocket timed out.'); try { ws.close(); } catch (_) {} res(); }, 8000);
+      ws.onopen = () => { clearTimeout(t); log('Net check: voice-js websocket OPEN.'); ws.close(); res(); };
+      ws.onerror = () => { clearTimeout(t); log('Net check: voice-js websocket ERROR (blocked?).'); res(); };
+    } catch (e) { log('Net check: websocket failed: ' + e.message); res(); }
+  });
+}
 async function init() {
+  await netCheck();
   try {
     const r = await fetch('/token');
     if (!r.ok) throw new Error('token endpoint: ' + r.status);
